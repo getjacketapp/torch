@@ -69,6 +69,7 @@ export USE_CUDA=1 USE_FLASH_ATTENTION=1 USE_MEM_EFF_ATTENTION=1 USE_CUDNN=1 USE_
   USE_CUDSS=0 USE_NCCL=0 USE_DISTRIBUTED=0 USE_CUFILE=0 \
   USE_FBGEMM_GENAI=0 USE_MPS=0 USE_XPU=0 USE_ROCM=0 BUILD_TEST=0
 export MAX_JOBS=${MAX_JOBS:-$(sysctl -n hw.ncpu)}
+export JACKET_CC_SDK_RPATH=0   # what ships looks only where Jacket installs the forwarder
 export PYTORCH_BUILD_VERSION=$V+$TAG PYTORCH_BUILD_NUMBER=1
 cd "$SRC"
 "$VENV/bin/pip" wheel --no-build-isolation --no-deps -v . -w "$W/dist"
