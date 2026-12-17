@@ -1,0 +1,67 @@
+#!/bin/bash
+# Build torch for Apple silicon Macs with an NVIDIA card, with the Jacket SDK's nvcc (github.com/getjacketapp/sdk).
+#
+#   JACKET_SDK=~/src/sdk ./build.sh 2.15.0
+#
+# Settings (environment):
+#   JACKET_SDK     checkout of the SDK (required)
+#   PYTHON         Python to build for (default python3; one wheel per Python version)
+#   CUDA_TAG       local version tag, as PyTorch names its CUDA builds (default cu135: CUDA 13.5)
+#   ARCHS          GPU generations (default: all the SDK supports; e.g. "12.0" for RTX 50 only)
+#   WORK           work folder (default ./work)
+#   MAX_JOBS       parallel compile jobs (default: number of cores)
+#   JACKET_LXRUN, JACKET_ROOT
+#                  with Jacket installed, machine code is made for each generation at build time; without it
+#                  the wheel carries PTX only and the card's driver compiles it on first use
+set -euo pipefail
+
+V=${1:?usage: build.sh <pytorch version, e.g. 2.15.0>}
+HERE=$(cd "$(dirname "$0")" && pwd)
+SDK=${JACKET_SDK:?set JACKET_SDK to a checkout of github.com/getjacketapp/sdk}
+W=${WORK:-$HERE/work}
+PY=${PYTHON:-python3}
+TAG=${CUDA_TAG:-cu135}
+PATCHES=$HERE/patches/$V
+[ -d "$PATCHES" ] || { echo "no patches for $V (patches/$V)"; exit 1; }
+mkdir -p "$W"
+
+# 1. NVIDIA's toolkit: Linux arm64 wheels from PyPI, unpacked (each holds nvidia/cu13/{include,lib})
+if [ ! -f "$W/toolkit/.done" ]; then
+  rm -rf "$W/toolkit" "$W/toolkit-dl"; mkdir -p "$W/toolkit-dl"
+  "$PY" -m pip download -q --no-deps --only-binary=:all: --platform manylinux_2_28_aarch64 \
+    --python-version 3.12 -r "$HERE/toolkit.txt" -d "$W/toolkit-dl"
+  for f in "$W"/toolkit-dl/*.whl; do unzip -qo "$f" 'nvidia/*' -d "$W/toolkit"; done
+  touch "$W/toolkit/.done"
+fi
+export CUDA_PATH=$W/toolkit/nvidia/cu13
+
+# 2. build environment: PyTorch's own build requirements
+SRC=$W/pytorch-$V
+if [ ! -d "$SRC" ]; then
+  git clone -q --depth 1 --branch "v$V" --recurse-submodules --shallow-submodules \
+    https://github.com/pytorch/pytorch "$SRC"
+  git -C "$SRC" apply "$PATCHES/pytorch.patch"
+  [ -f "$PATCHES/cutlass.patch" ] && git -C "$SRC/third_party/cutlass" apply "$PATCHES/cutlass.patch"
+fi
+VENV=$W/venv-$("$PY" -c 'import sys; print(f"{sys.version_info[0]}{sys.version_info[1]}")')
+[ -d "$VENV" ] || { "$PY" -m venv "$VENV"; "$VENV/bin/pip" install -q -r "$SRC/requirements-build.txt"; }
+
+# 3. the SDK's view of the toolkit (Mac-findable libraries for PyTorch's CMake)
+echo "__global__ void k(){}" > "$W/view.cu"
+VIEW=$("$SDK/bin/nvcc" -v -c "$W/view.cu" -o /dev/null 2>&1 | sed -n 's/^#\$ TOP=//p')
+[ -n "$VIEW" ] || { echo "the SDK's nvcc found no toolkit"; exit 1; }
+
+# 4. build: everything through the SDK's nvcc; features not supported yet are off
+export CUDACXX=$VIEW/bin/nvcc CMAKE_CUDA_COMPILER=$VIEW/bin/nvcc CUDA_HOME=$VIEW
+export CMAKE_ARGS="-DCUDA_TOOLKIT_ROOT_DIR=$VIEW \
+  -DCMAKE_C_COMPILER_LAUNCHER=$SDK/bin/jacket-cc -DCMAKE_CXX_COMPILER_LAUNCHER=$SDK/bin/jacket-cc \
+  -DCMAKE_C_LINKER_LAUNCHER=$SDK/bin/jacket-cc -DCMAKE_CXX_LINKER_LAUNCHER=$SDK/bin/jacket-cc"
+export TORCH_CUDA_ARCH_LIST=${ARCHS:-8.0;8.6;8.9;9.0;10.0;12.0}
+export USE_CUDA=1 USE_FLASH_ATTENTION=1 USE_MEM_EFF_ATTENTION=1 \
+  USE_CUDNN=0 USE_CUSPARSELT=0 USE_CUDSS=0 USE_NCCL=0 USE_DISTRIBUTED=0 USE_KINETO=0 USE_CUFILE=0 \
+  USE_FBGEMM_GENAI=0 USE_MPS=0 USE_XPU=0 USE_ROCM=0 BUILD_TEST=0
+export MAX_JOBS=${MAX_JOBS:-$(sysctl -n hw.ncpu)}
+export PYTORCH_BUILD_VERSION=$V+$TAG PYTORCH_BUILD_NUMBER=1
+cd "$SRC"
+"$VENV/bin/pip" wheel --no-build-isolation --no-deps -v . -w "$W/dist"
+ls -la "$W/dist"

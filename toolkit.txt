@@ -1,0 +1,18 @@
+# NVIDIA's CUDA toolkit for the build, from PyPI (Linux arm64 wheels): headers to compile against, libraries to
+# link through the SDK's forwarder. Downloaded and unpacked by build.sh on the build machine; nothing here is
+# committed or shipped. Versions as built and tested.
+nvidia-cuda-nvcc==13.5.79.post1
+nvidia-cuda-crt==13.5.79
+nvidia-cuda-runtime==13.5.76
+nvidia-cuda-cccl==13.3.5.0.6
+nvidia-cuda-nvrtc==13.5.79
+nvidia-cuda-profiler-api==13.5.76
+nvidia-nvvm==13.5.79
+nvidia-nvjitlink==13.5.79
+nvidia-nvml-dev==13.5.79
+nvidia-nvtx==13.5.76
+nvidia-cublas==13.11.0.59
+nvidia-cufft==12.5.0.65
+nvidia-curand==10.4.5.76
+nvidia-cusolver==12.4.2.4
+nvidia-cusparse==12.9.8.2
