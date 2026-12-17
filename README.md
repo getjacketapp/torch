@@ -37,12 +37,11 @@ plus small patches where clang or macOS differ (`patches/<version>/`):
 - `cutlass.patch`: two locals `size_t` instead of `uint64_t` (on macOS they are different types).
 
 Built as PyTorch's own CUDA 13 wheels are (cuDNN 9.26, cuSPARSELt 0.8.1, the profiler), less what needs several
-cards or Linux servers: NCCL and distributed training, NVSHMEM, GPUDirect Storage. The profiler's GPU timeline
-doesn't work yet.
+cards or Linux servers: NCCL and distributed training, NVSHMEM, GPUDirect Storage.
 
 Tested on an RTX 5060 (Blackwell) with Python 3.13: training, fp64/fp32/fp16/bf16/int8/fp8/NVFP4/int4 matrix
 multiply, flash and memory-efficient attention forward and backward, convolution, batch norm and LSTM (cuDNN),
-2:4 sparse matrix multiply (cuSPARSELt), cuFFT, cuSOLVER, cuSPARSE, cuRAND.
+2:4 sparse matrix multiply (cuSPARSELt), the profiler with GPU kernel times, cuFFT, cuSOLVER, cuSPARSE, cuRAND.
 
 ## Build
 
