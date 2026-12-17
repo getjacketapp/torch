@@ -36,11 +36,13 @@ plus small patches where clang or macOS differ (`patches/<version>/`):
   variable written as raw storage (clang rejects a `__shared__` variable whose type has a constructor).
 - `cutlass.patch`: two locals `size_t` instead of `uint64_t` (on macOS they are different types).
 
-Not in the builds yet: cuDNN (convolutions use PyTorch's own kernels), NCCL and distributed training, the
-profiler (Kineto), cuSPARSELt, cuDSS, GPUDirect Storage.
+Built as PyTorch's own CUDA 13 wheels are (cuDNN 9.26, cuSPARSELt 0.8.1, the profiler), less what needs several
+cards or Linux servers: NCCL and distributed training, NVSHMEM, GPUDirect Storage. The profiler's GPU timeline
+doesn't work yet.
 
 Tested on an RTX 5060 (Blackwell) with Python 3.13: training, fp64/fp32/fp16/bf16/int8/fp8/NVFP4/int4 matrix
-multiply, flash and memory-efficient attention forward and backward, cuFFT, cuSOLVER, cuSPARSE, cuRAND.
+multiply, flash and memory-efficient attention forward and backward, convolution, batch norm and LSTM (cuDNN),
+2:4 sparse matrix multiply (cuSPARSELt), cuFFT, cuSOLVER, cuSPARSE, cuRAND.
 
 ## Build
 

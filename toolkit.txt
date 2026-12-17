@@ -16,3 +16,7 @@ nvidia-cufft==12.5.0.65
 nvidia-curand==10.4.5.76
 nvidia-cusolver==12.4.2.4
 nvidia-cusparse==12.9.8.2
+nvidia-cuda-cupti==13.5.76
+# as pinned by PyTorch 2.15's own CUDA 13 wheels
+nvidia-cudnn-cu13==9.26.0.51
+nvidia-cusparselt-cu13==0.8.1

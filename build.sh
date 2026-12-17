@@ -31,6 +31,10 @@ if [ ! -f "$W/toolkit/.done" ]; then
   "$PY" -m pip download -q --no-deps --only-binary=:all: --platform manylinux_2_28_aarch64 \
     --python-version 3.12 -r "$HERE/toolkit.txt" -d "$W/toolkit-dl"
   for f in "$W"/toolkit-dl/*.whl; do unzip -qo "$f" 'nvidia/*' -d "$W/toolkit"; done
+  for d in "$W"/toolkit/nvidia/*/; do   # cuDNN and cuSPARSELt come in folders of their own: one toolkit
+    [ "$d" = "$W/toolkit/nvidia/cu13/" ] && continue
+    cp -R "$d/include/." "$W/toolkit/nvidia/cu13/include/"; cp -R "$d/lib/." "$W/toolkit/nvidia/cu13/lib/"
+  done
   touch "$W/toolkit/.done"
 fi
 export CUDA_PATH=$W/toolkit/nvidia/cu13
@@ -55,10 +59,14 @@ VIEW=$("$SDK/bin/nvcc" -v -c "$W/view.cu" -o /dev/null 2>&1 | sed -n 's/^#\$ TOP
 export CUDACXX=$VIEW/bin/nvcc CMAKE_CUDA_COMPILER=$VIEW/bin/nvcc CUDA_HOME=$VIEW
 export CMAKE_ARGS="-DCUDA_TOOLKIT_ROOT_DIR=$VIEW \
   -DCMAKE_C_COMPILER_LAUNCHER=$SDK/bin/jacket-cc -DCMAKE_CXX_COMPILER_LAUNCHER=$SDK/bin/jacket-cc \
-  -DCMAKE_C_LINKER_LAUNCHER=$SDK/bin/jacket-cc -DCMAKE_CXX_LINKER_LAUNCHER=$SDK/bin/jacket-cc"
+  -DCMAKE_C_LINKER_LAUNCHER=$SDK/bin/jacket-cc -DCMAKE_CXX_LINKER_LAUNCHER=$SDK/bin/jacket-cc \
+  -DCUDNN_INCLUDE_PATH=$VIEW/include -DCUDNN_LIBRARY_PATH=$VIEW/lib/libcudnn.dylib \
+  -DCUSPARSELT_INCLUDE_PATH=$VIEW/include -DCUSPARSELT_LIBRARY_PATH=$VIEW/lib/libcusparseLt.dylib"
 export TORCH_CUDA_ARCH_LIST=${ARCHS:-8.0;8.6;8.9;9.0;10.0;12.0}
-export USE_CUDA=1 USE_FLASH_ATTENTION=1 USE_MEM_EFF_ATTENTION=1 \
-  USE_CUDNN=0 USE_CUSPARSELT=0 USE_CUDSS=0 USE_NCCL=0 USE_DISTRIBUTED=0 USE_KINETO=0 USE_CUFILE=0 \
+# as PyTorch's own CUDA 13 wheels, less what needs several cards or Linux servers (NCCL, NVSHMEM, cuFile) and
+# cuDSS (not in PyTorch's CUDA 13 wheels either)
+export USE_CUDA=1 USE_FLASH_ATTENTION=1 USE_MEM_EFF_ATTENTION=1 USE_CUDNN=1 USE_CUSPARSELT=1 USE_KINETO=1 \
+  USE_CUDSS=0 USE_NCCL=0 USE_DISTRIBUTED=0 USE_CUFILE=0 \
   USE_FBGEMM_GENAI=0 USE_MPS=0 USE_XPU=0 USE_ROCM=0 BUILD_TEST=0
 export MAX_JOBS=${MAX_JOBS:-$(sysctl -n hw.ncpu)}
 export PYTORCH_BUILD_VERSION=$V+$TAG PYTORCH_BUILD_NUMBER=1
